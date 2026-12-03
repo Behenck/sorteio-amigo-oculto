@@ -119,6 +119,13 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--red); }
 .ph { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .qty { display: flex; align-items: center; gap: 8px; font-size: .85rem; }
 .qty input { width: 76px; padding: 7px 10px; text-align: center; font-weight: 700; }
+.av-pick {
+  position: absolute; left: 0; top: calc(100% - 6px); z-index: 10; display: grid; grid-template-columns: repeat(4, 54px); gap: 8px; padding: 12px;
+  background: #fff; border-radius: 20px; box-shadow: 0 16px 40px #0005, 0 0 0 2px var(--line); animation: pop .22s cubic-bezier(.2, 1.4, .4, 1); transform-origin: top left;
+}
+.av-pick button { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; transition: transform .15s; }
+.av-pick button:hover, .av-pick button:focus-visible { transform: scale(1.12); outline: none; box-shadow: 0 0 0 3px var(--gold); }
+.av-pick [aria-selected=true] { box-shadow: 0 0 0 3px var(--red); }
 .person.new { animation: rise .35s both; }
 .av-btn { grid-area: av; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; transition: transform .15s; }
 .av-btn:hover { transform: scale(1.08) rotate(-4deg); }

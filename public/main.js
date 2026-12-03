@@ -85,25 +85,41 @@ const AV = [
   ['#f6cfae', '#c4532d', '#15803d', '#ffe2b0', ''],
   ['#f6cfae', '#a8692a', '#ffffff', '#b3121f', 'glasses'],
   ['#f2c29b', '#e2b24a', '#e11d2e', '#1f6b45', 'bun'],
+  ['#f2c29b', '#b9b9b9', '#15803d', '#ffe2b0', 'bald mustache glasses'], // vovô
+  ['#e8a97c', '#d4d4d4', '#e11d2e', '#cfe8d5', 'bun glasses'], // vovó
+  ['#8d5a3c', '#1b1b1b', '#e11d2e', '#cfe8d5', 'santa'],
+  ['#f6cfae', '#b8461f', '#ffc93c', '#1f6b45', 'pony freckles'],
+  ['#f6cfae', '#6b3a22', '#ffffff', '#9c2430', 'beanie freckles'],
+  ['#7a4a30', '#111111', '#15803d', '#ffe2b0', 'santa'],
+  ['#d99a6c', '#3b2418', '#ffc93c', '#b3121f', 'mustache'],
+  ['#5c3a26', '#111111', '#e11d2e', '#f3d9b1', 'braids'],
 ];
 function avatar(i) {
-  const [skin, hair, shirt, bg, x] = AV[i], fem = i % 2, has = k => x.includes(k);
+  const [skin, hair, shirt, bg, x] = AV[i] ?? AV[0], fem = i % 2, has = k => x.includes(k);
+  const longBack = fem && !has('afro') && !has('pony') && !has('braids');
   return `<svg class="av" viewBox="0 0 100 100" aria-hidden="true">
 <rect width="100" height="100" fill="${bg}"/>
-${has('afro') ? `<circle cx="50" cy="40" r="34" fill="${hair}"/>` : fem ? `<path d="M20 100Q12 28 50 18Q88 28 80 100Z" fill="${hair}"/>` : ''}
+${has('afro') ? `<circle cx="50" cy="40" r="34" fill="${hair}"/>` : longBack ? `<path d="M20 100Q12 28 50 18Q88 28 80 100Z" fill="${hair}"/>` : ''}
 ${has('bun') ? `<circle cx="50" cy="14" r="11" fill="${hair}"/>` : ''}
+${has('pony') ? `<path d="M66 24Q92 26 86 70Q80 48 64 36Z" fill="${hair}"/>` : ''}
 <path d="M12 100Q14 76 50 76Q86 76 88 100Z" fill="${shirt}"/>
+${has('braids') ? `<g fill="${hair}">${[0, 1, 2, 3].map(k => `<circle cx="25" cy="${54 + k * 9}" r="5.5"/><circle cx="75" cy="${54 + k * 9}" r="5.5"/>`).join('')}</g><g fill="#e11d2e"><circle cx="25" cy="87" r="3"/><circle cx="75" cy="87" r="3"/></g>` : ''}
 <rect x="42" y="62" width="16" height="20" rx="7" fill="${skin}"/>
 <circle cx="28" cy="50" r="5" fill="${skin}"/><circle cx="72" cy="50" r="5" fill="${skin}"/>
 <ellipse cx="50" cy="47" rx="22" ry="25" fill="${skin}"/>
 ${has('beard') ? `<path d="M28 48Q27 76 50 76Q73 76 72 48Q68 60 50 59Q32 60 28 48Z" fill="${hair}"/>` : ''}
-<path d="${fem ? 'M27 50Q22 20 50 20Q78 20 73 50Q68 33 45 31Q33 35 27 50Z' : 'M27 45Q22 19 50 19Q78 19 73 45Q69 31 50 31Q31 31 27 45Z'}" fill="${hair}"/>
+${has('bald') ? `<path d="M27 46q-2-11 5-15M73 46q2-11-5-15" stroke="${hair}" stroke-width="5" fill="none" stroke-linecap="round"/>`
+    : `<path d="${fem ? 'M27 50Q22 20 50 20Q78 20 73 50Q68 33 45 31Q33 35 27 50Z' : 'M27 45Q22 19 50 19Q78 19 73 45Q69 31 50 31Q31 31 27 45Z'}" fill="${hair}"/>`}
 ${has('curly') ? `<g fill="${hair}"><circle cx="32" cy="27" r="9"/><circle cx="44" cy="20" r="10"/><circle cx="58" cy="20" r="10"/><circle cx="69" cy="28" r="9"/></g>` : ''}
 <path d="M36 47q5-6 10 0M54 47q5-6 10 0" stroke="#2b1d16" stroke-width="2.6" fill="none" stroke-linecap="round"/>
 <circle cx="34" cy="55" r="4.5" fill="#f25f5c" opacity=".35"/><circle cx="66" cy="55" r="4.5" fill="#f25f5c" opacity=".35"/>
+${has('freckles') ? '<g fill="#a0522d" opacity=".55"><circle cx="31" cy="53" r="1.1"/><circle cx="35" cy="51" r="1.1"/><circle cx="36" cy="55" r="1.1"/><circle cx="69" cy="53" r="1.1"/><circle cx="65" cy="51" r="1.1"/><circle cx="64" cy="55" r="1.1"/></g>' : ''}
 <path d="M41 57Q50 70 59 57Z" fill="#8c1c22"/><path d="M41 57h18l-2 2.6Q50 61 43 59.6Z" fill="#fff"/>
+${has('mustache') ? `<path d="M35 56Q41 48 50 52.5Q59 48 65 56Q58 57.5 50 55.5Q42 57.5 35 56Z" fill="${hair}"/>` : ''}
 ${fem ? '<g fill="none" stroke="#ffc93c" stroke-width="2"><circle cx="27" cy="59" r="3"/><circle cx="73" cy="59" r="3"/></g>' : ''}
 ${has('glasses') ? '<g fill="none" stroke="#1b1b1b" stroke-width="2.2"><circle cx="41" cy="47" r="8"/><circle cx="59" cy="47" r="8"/><path d="M49 47h2"/></g>' : ''}
+${has('santa') ? '<path d="M27 34Q30 6 58 8Q78 12 86 36L77 34Q70 20 58 22Q42 24 36 36Z" fill="#e11d2e"/><rect x="24" y="28" width="52" height="11" rx="5.5" fill="#fff"/><circle cx="85" cy="38" r="6" fill="#fff"/>' : ''}
+${has('beanie') ? '<path d="M26 38Q26 12 50 12Q74 12 74 38Z" fill="#15803d"/><path d="M34 16v20M42 13v23M50 12v24M58 13v23M66 16v20" stroke="#0e6b31" stroke-width="2"/><rect x="24" y="32" width="52" height="10" rx="5" fill="#e11d2e"/><circle cx="50" cy="10" r="6" fill="#fff"/>' : ''}
 </svg>`;
 }
 
@@ -131,7 +147,7 @@ function pageError(msg) {
 }
 
 function pageHome() {
-  const newRow = i => ({ name: '', avatar: (i % 4) * 2, family: null, child: false, touched: false });
+  const newRow = i => ({ name: '', avatar: (i * 2) % AV.length, family: null, child: false, touched: false });
   const rows = [0, 1, 2].map(newRow);
   const mine = store.get('ao:admins') || [];
   app.innerHTML = `<section class="page home">
@@ -150,7 +166,7 @@ function pageHome() {
         <input type="hidden" name="date"><div class="cal" role="dialog" aria-label="Escolher data" hidden></div></div>
     </div>
     <div class="ph"><h2>Participantes</h2><label class="qty">Quantidade <input id="qty" type="number" min="3" max="100" inputmode="numeric" value="3"></label></div>
-    <p class="hint">Toque no rosto para trocar o avatar. Quem é da mesma família não tira um ao outro.</p>
+    <p class="hint">Toque no rosto para escolher o personagem. Quem é da mesma família não tira um ao outro.</p>
     <ol id="people"></ol>
     <button type="button" class="btn ghost" id="add">+ adicionar pessoa</button>
     <button class="btn big" id="create">Criar sorteio 🎁</button>
@@ -171,18 +187,18 @@ function pageHome() {
     li.className = 'person';
     if (r.family != null) li.style.setProperty('--fam', famColor(r.family));
     const fams = Math.max(-1, ...rows.map(x => x.family ?? -1)) + 2; // as já usadas + uma nova
-    li.innerHTML = `<span class="num" aria-hidden="true">${i + 1}</span><button type="button" class="av-btn" title="Trocar avatar" aria-label="Trocar avatar">${avatar(r.avatar)}</button>
+    li.innerHTML = `<span class="num" aria-hidden="true">${i + 1}</span><button type="button" class="av-btn" title="Escolher personagem" aria-label="Escolher personagem" aria-haspopup="listbox" aria-expanded="false">${avatar(r.avatar)}</button>
 <input class="name" placeholder="Nome" maxlength="40" value="${esc(r.name)}" aria-label="Nome do participante ${i + 1}" enterkeyhint="next" autocomplete="off">
 <button type="button" class="rm" aria-label="Remover participante">×</button>
 <div class="fam"></div>
 ${r.family == null ? '' : `<label class="child"><input type="checkbox" ${r.child ? 'checked' : ''}> alguém da família sorteia por ele(a)</label>`}`;
     const av = $('.av-btn', li), name = $('.name', li);
-    av.onclick = () => { r.avatar = (r.avatar + 1) % 8; r.touched = true; av.innerHTML = avatar(r.avatar); };
+    av.onclick = () => avatarPicker(li, av, r.avatar, k => { r.avatar = k; r.touched = true; av.innerHTML = avatar(k); });
     name.oninput = () => {
       r.name = name.value;
       // ponytail: palpite ingênuo de gênero (primeiro nome terminado em "a"); o toque no avatar corrige
       const fem = +/a$/i.test(r.name.trim().split(/\s+/)[0]);
-      if (!r.touched && r.avatar % 2 !== fem) { r.avatar = (r.avatar & 6) | fem; av.innerHTML = avatar(r.avatar); }
+      if (!r.touched && r.avatar % 2 !== fem) { r.avatar = (r.avatar & ~1) | fem; av.innerHTML = avatar(r.avatar); }
     };
     name.onkeydown = e => {
       if (e.key === 'Tab') { // Tab pula direto para o nome de baixo (Shift+Tab, o de cima)
@@ -284,6 +300,28 @@ function datePicker(root) {
     btn.focus();
   };
   dismiss(root, () => !cal.hidden && toggle(false), btn);
+}
+
+// Grade com todos os personagens; abre sobre a linha da pessoa.
+function avatarPicker(row, btn, current, onPick) {
+  if ($('.av-pick', row)) return;
+  const box = document.createElement('div');
+  box.className = 'av-pick';
+  box.setAttribute('role', 'listbox');
+  box.setAttribute('aria-label', 'Escolher personagem');
+  box.innerHTML = AV.map((_, k) => `<button type="button" role="option" data-k="${k}" aria-selected="${k === current}" aria-label="Personagem ${k + 1}">${avatar(k)}</button>`).join('');
+  const close = () => { box.remove(); btn.setAttribute('aria-expanded', false); };
+  box.onclick = e => {
+    const b = e.target.closest('[data-k]');
+    if (!b) return;
+    onPick(+b.dataset.k);
+    close();
+    btn.focus();
+  };
+  row.append(box);
+  btn.setAttribute('aria-expanded', true);
+  $('[aria-selected=true]', box).focus();
+  dismiss(row, () => box.isConnected && close(), btn);
 }
 
 // Fecha um popover ao tocar fora ou com Esc. O listener se remove sozinho quando o elemento sai da página.

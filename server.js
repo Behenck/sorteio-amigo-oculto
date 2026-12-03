@@ -94,7 +94,7 @@ async function create(b) {
     const family = Number.isInteger(p.family) && p.family >= 0 ? p.family : null;
     return {
       name, family, child: family != null && p.child === true,
-      avatar: Number.isInteger(p.avatar) ? ((p.avatar % 8) + 8) % 8 : 0,
+      avatar: Number.isInteger(p.avatar) ? ((p.avatar % 16) + 16) % 16 : 0, // 16 personagens (ver AV em main.js)
     };
   });
   const to = sortear(people.map(p => p.family))
