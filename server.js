@@ -1,21 +1,52 @@
 import { createServer } from 'node:http';
 import { randomBytes, randomInt, createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = fileURLToPath(new URL('.', import.meta.url));
-const DATA = process.env.DATA_DIR || join(DIR, 'data');
-mkdirSync(DATA, { recursive: true });
-
 const rid = n => randomBytes(n).toString('base64url');
 const hash = s => createHash('sha256').update(String(s)).digest('hex');
 const fail = (status, error) => { throw { status, error }; };
 
-// ponytail: um JSON por sorteio com IO síncrono (sem corrida no Node). Trocar por SQLite se virar serviço grande.
-const file = id => join(DATA, id + '.json');
-const load = id => /^[\w-]{12}$/.test(id ?? '') && existsSync(file(id)) ? JSON.parse(readFileSync(file(id), 'utf8')) : null;
-const save = d => { writeFileSync(file(d.id) + '.tmp', JSON.stringify(d)); renameSync(file(d.id) + '.tmp', file(d.id)); };
+// Redis via REST (Upstash, criado pelo Marketplace da Vercel). Aceita os nomes de variável das duas integrações.
+const R_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const R_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const mem = new Map();
+// ponytail: sem Redis configurado usa memória (dev local e testes), que some ao reiniciar.
+async function redis(...cmd) {
+  if (R_URL) {
+    const r = await fetch(R_URL, { method: 'POST', headers: { authorization: `Bearer ${R_TOKEN}` }, body: JSON.stringify(cmd) });
+    const j = await r.json();
+    if (j.error) throw new Error('Redis: ' + j.error);
+    return j.result;
+  }
+  const [op, k, f, v] = cmd, h = mem.get(k) ?? new Map();
+  if (op === 'GET') return mem.get(k) ?? null;
+  if (op === 'SET') return mem.set(k, f), 'OK';
+  if (op === 'HGETALL') return [...h].flat();
+  if (op === 'HDEL') return +h.delete(f);
+  if (op === 'HSETNX' && h.has(f)) return 0;
+  mem.set(k, h.set(f, v)); // HSET / HSETNX
+  return 1;
+}
+
+// O sorteio (nomes, famílias, quem tirou quem) é gravado uma vez em d:<id> e nunca muda.
+// O que muda fica num hash s:<id>, um campo por pessoa, para dois celulares ao mesmo tempo não se atropelarem:
+// c<i> = hash do token do aparelho, d<i> = quando sorteou, g<i> = quem o admin liberou para sortear por i.
+async function load(id) {
+  if (!/^[\w-]{12}$/.test(id ?? '')) return null;
+  const [doc, flat] = await Promise.all([redis('GET', 'd:' + id), redis('HGETALL', 's:' + id)]);
+  if (!doc) return null;
+  const d = JSON.parse(doc), st = {};
+  for (let k = 0; k < flat.length; k += 2) st[flat[k]] = flat[k + 1];
+  d.people.forEach((p, i) => {
+    p.token = st['c' + i] ?? null;
+    p.drawnAt = st['d' + i] ?? null;
+    p.delegate = st['g' + i] != null ? +st['g' + i] : null;
+  });
+  return d;
+}
 
 const shuffled = n => {
   const a = [...Array(n).keys()];
@@ -44,7 +75,7 @@ export function sortear(fam) {
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
 const money = v => v !== '' && v != null && Number.isFinite(+v) && +v >= 0 ? +v : null;
 
-function create(b) {
+async function create(b) {
   const list = Array.isArray(b.people) ? b.people : [];
   if (list.length < 3 || list.length > 100) fail(400, 'Informe de 3 a 100 participantes.');
   const seen = new Set();
@@ -57,7 +88,6 @@ function create(b) {
     return {
       name, family, child: family != null && p.child === true,
       avatar: Number.isInteger(p.avatar) ? ((p.avatar % 8) + 8) % 8 : 0,
-      token: null, drawnAt: null, delegate: null,
     };
   });
   const to = sortear(people.map(p => p.family))
@@ -70,7 +100,7 @@ function create(b) {
     id: rid(9), admin: hash(admin), title: text(b.title, 80), min, max,
     date: /^\d{4}-\d\d-\d\d$/.test(b.date) ? b.date : null, createdAt: Date.now(), people,
   };
-  save(d);
+  await redis('SET', 'd:' + d.id, JSON.stringify(d));
   return { id: d.id, admin };
 }
 
@@ -91,50 +121,47 @@ const view = (d, me, admin) => ({
   mine: d.people.flatMap((p, i) => can(d, me, i) ? [{ person: i, to: p.drawnAt ? p.to : null }] : []),
 });
 
-function body(req) {
-  return new Promise((res, rej) => {
-    let s = '';
-    req.on('data', c => { s += c; if (s.length > 1e5) { rej({ status: 413, error: 'Dados demais.' }); req.destroy(); } });
-    req.on('end', () => { try { res(JSON.parse(s || '{}')); } catch { rej({ status: 400, error: 'JSON inválido.' }); } });
-    req.on('error', rej);
-  });
+async function body(req) {
+  if ('body' in req) { // na Vercel o corpo já vem lido
+    try { return req.body && typeof req.body === 'object' ? req.body : {}; } catch { fail(400, 'JSON inválido.'); }
+  }
+  let s = '';
+  for await (const c of req) { s += c; if (s.length > 1e5) fail(413, 'Dados demais.'); }
+  try { return JSON.parse(s || '{}'); } catch { fail(400, 'JSON inválido.'); }
 }
 
 async function api(req, url) {
   const [id, action] = url.pathname.split('/').slice(3); // /api/draws/:id/:action
   if (req.method === 'POST' && !id) return create(await body(req));
-  const d = load(id) ?? fail(404, 'Sorteio não encontrado.');
+  const d = await load(id) ?? fail(404, 'Sorteio não encontrado.');
   const tok = req.headers['x-token'], adm = req.headers['x-admin'];
   const me = tok ? d.people.findIndex(p => p.token === hash(tok)) : -1;
   const admin = !!adm && d.admin === hash(adm);
   if (req.method === 'GET' && !action) return view(d, me, admin);
   if (req.method !== 'POST') fail(405, 'Método não permitido.');
 
-  const b = await body(req);
-  const p = (Number.isInteger(b.person) && d.people[b.person]) || fail(400, 'Participante inválido.');
+  const b = await body(req), i = b.person, key = 's:' + id;
+  if (!Number.isInteger(i) || !d.people[i]) fail(400, 'Participante inválido.');
 
   if (action === 'claim') {
     if (me >= 0) fail(409, 'Este aparelho já escolheu um nome.');
-    if (p.token) fail(409, 'Esse nome já foi escolhido. Fale com o organizador.');
     const token = rid(16);
-    p.token = hash(token);
-    save(d);
+    if (!await redis('HSETNX', key, 'c' + i, hash(token))) fail(409, 'Esse nome já foi escolhido. Fale com o organizador.');
     return { token };
   }
   if (action === 'reveal') {
-    if (!can(d, me, b.person)) fail(403, 'Você não pode sortear por essa pessoa.');
-    if (!p.drawnAt) { p.drawnAt = Date.now(); save(d); }
-    return { to: p.to };
+    if (!can(d, me, i)) fail(403, 'Você não pode sortear por essa pessoa.');
+    await redis('HSETNX', key, 'd' + i, String(Date.now()));
+    return { to: d.people[i].to };
   }
   if (!admin) fail(403, 'Só o organizador pode fazer isso.');
-  if (action === 'unlink') p.token = null; // quem já sorteou continua sorteado: o alvo nunca muda
+  if (action === 'unlink') await redis('HDEL', key, 'c' + i); // quem já sorteou continua sorteado: o alvo nunca muda
   else if (action === 'delegate') {
-    const ok = b.to === null || (Number.isInteger(b.to) && d.people[b.to] && b.to !== b.person);
-    if (!ok) fail(400, 'Participante inválido.');
-    p.delegate = b.to;
+    if (b.to === null) await redis('HDEL', key, 'g' + i);
+    else if (Number.isInteger(b.to) && d.people[b.to] && b.to !== i) await redis('HSET', key, 'g' + i, String(b.to));
+    else fail(400, 'Participante inválido.');
   } else fail(404, 'Ação desconhecida.');
-  save(d);
-  return view(d, me, admin);
+  return view(await load(id), me, admin);
 }
 
 const STATIC = {
@@ -143,7 +170,8 @@ const STATIC = {
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
 };
 
-export const server = createServer(async (req, res) => {
+// Na Vercel só /api chega aqui (ver vercel.json); os arquivos de public/ saem direto da CDN.
+export async function handler(req, res) {
   const url = new URL(req.url, 'http://x');
   const send = (status, type, data) => {
     res.writeHead(status, { 'content-type': type, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' });
@@ -160,9 +188,12 @@ export const server = createServer(async (req, res) => {
   const f = STATIC[url.pathname];
   if (!f) return send(404, 'text/plain', 'Não encontrado');
   send(200, f[1], readFileSync(join(DIR, 'public', f[0])));
-});
+}
+
+export const server = createServer(handler);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = process.env.PORT || 3000;
+  if (!R_URL) console.warn('⚠️  Sem KV_REST_API_URL: sorteios ficam só na memória e somem ao reiniciar.');
   server.listen(port, () => console.log(`🎅 Amigo Oculto em http://localhost:${port}`));
 }

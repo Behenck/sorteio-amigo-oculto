@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'amigo-'));
+for (const k of ['KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL']) delete process.env[k]; // testes usam a memória
 const { sortear, server } = await import('./server.js');
 
 test('sortear: ninguém tira a si mesmo nem a própria família', () => {
@@ -34,6 +31,10 @@ test('fluxo: criar, escolher nome, sortear, admin sem ver resultado', async () =
       { name: 'Tio' }, { name: 'Tia' }, { name: 'Avó' },
     ];
     const { id, admin } = await call('', { body: { title: 'Natal', min: 50, max: 100, date: '2026-12-24', people } });
+
+    const race = await Promise.all([1, 1, 1].map(person => call(`/${id}/claim`, { body: { person } })));
+    assert.deepEqual(race.map(r => r.status).sort(), [200, 409, 409], 'mesmo nome ao mesmo tempo: só um ganha');
+    await call(`/${id}/unlink`, { body: { person: 1 }, 'x-admin': admin });
 
     const pai = (await call(`/${id}/claim`, { body: { person: 0 } })).token;
     const tio = (await call(`/${id}/claim`, { body: { person: 3 } })).token;
