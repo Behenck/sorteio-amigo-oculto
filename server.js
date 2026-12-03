@@ -127,9 +127,10 @@ const can = (d, me, i) => {
 const view = (d, me, admin) => ({
   title: d.title, min: d.min, max: d.max, date: d.date, admin,
   me: me < 0 ? null : me,
+  // byOther: sorteado e não foi a própria pessoa (sem drawn_by, dos sorteios antigos, conta como outro)
   people: d.people.map((p, i) => ({
     name: p.name, avatar: p.avatar, family: p.family, child: p.child,
-    claimed: !!p.token, drawn: !!p.drawnAt, byOther: !!p.drawnAt && p.drawnBy != null && p.drawnBy !== i, ...(admin && { delegate: p.delegate }),
+    claimed: !!p.token, drawn: !!p.drawnAt, byOther: !!p.drawnAt && p.drawnBy !== i, ...(admin && { delegate: p.delegate }),
   })),
   mine: d.people.flatMap((p, i) => can(d, me, i) ? [{ person: i, to: p.drawnAt ? p.to : null }] : []),
 });
@@ -160,7 +161,7 @@ async function api(req, url) {
     if (me >= 0) fail(409, 'Este aparelho já escolheu um nome.');
     const token = rid(16);
     // quem já teve o sorteio feito por outra pessoa (ex.: a mãe pelo filho) não entra mais
-    if (!await update(id, i, 'token = ?', [hash(token)], 'AND token IS NULL AND (drawn_by IS NULL OR drawn_by = person)')) fail(409, 'Esse nome já foi escolhido. Fale com o organizador.');
+    if (!await update(id, i, 'token = ?', [hash(token)], 'AND token IS NULL AND (drawn_at IS NULL OR drawn_by = person)')) fail(409, 'Esse nome já foi escolhido. Fale com o organizador.');
     return { token };
   }
   if (action === 'reveal') {
