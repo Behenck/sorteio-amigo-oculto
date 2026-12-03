@@ -6,6 +6,13 @@ import { fileURLToPath } from 'node:url';
 
 const DIR = fileURLToPath(new URL('.', import.meta.url));
 const rid = n => randomBytes(n).toString('base64url');
+// Link legível: nome do evento sem acentos + 6 caracteres aleatórios (36^6 ≈ 2 bilhões por nome).
+const ABC = 'abcdefghijklmnopqrstuvwxyz0123456789';
+export const slugId = title => {
+  const slug = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+  return `${slug || 'amigo-oculto'}-${Array.from({ length: 6 }, () => ABC[randomInt(ABC.length)]).join('')}`;
+};
 const hash = s => createHash('sha256').update(String(s)).digest('hex');
 const fail = (status, error) => { throw { status, error }; };
 
@@ -37,7 +44,7 @@ const update = async (id, person, set, args, cond = '') =>
   (await sql(`UPDATE state SET ${set} WHERE draw = ? AND person = ? ${cond}`, ...args, id, person)).rowsAffected > 0;
 
 async function load(id) {
-  if (!/^[\w-]{12}$/.test(id ?? '')) return null;
+  if (!/^[\w-]{1,60}$/.test(id ?? '')) return null; // aceita também os ids antigos (12 caracteres aleatórios)
   const [doc, st] = await Promise.all([
     sql('SELECT doc FROM draws WHERE id = ?', id),
     sql('SELECT person, token, drawn_at, delegate FROM state WHERE draw = ?', id),
@@ -96,8 +103,9 @@ async function create(b) {
   const admin = rid(16);
   let min = money(b.min), max = money(b.max);
   if (min != null && max != null && min > max) [min, max] = [max, min];
+  const title = text(b.title, 80);
   const d = {
-    id: rid(9), admin: hash(admin), title: text(b.title, 80), min, max,
+    id: slugId(title), admin: hash(admin), title, min, max,
     date: /^\d{4}-\d\d-\d\d$/.test(b.date) ? b.date : null, createdAt: Date.now(), people,
   };
   await init();

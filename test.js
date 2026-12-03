@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.TURSO_DATABASE_URL = ':memory:'; // testes usam um SQLite em memória
-const { sortear, server } = await import('./server.js');
+const { sortear, server, slugId } = await import('./server.js');
 
 test('sortear: ninguém tira a si mesmo nem a própria família', () => {
   const fam = [0, 0, 0, 1, 1, null, null, 2, 2, null]; // família 0 com 3 de 10
@@ -18,6 +18,13 @@ test('sortear: ninguém tira a si mesmo nem a própria família', () => {
   assert.equal(sortear([0, 0, 0, null, null]), null, 'família com mais da metade é impossível');
 });
 
+test('link com o nome do evento', () => {
+  assert.match(slugId('Natal da Família São João!'), /^natal-da-familia-sao-joao-[a-z0-9]{6}$/);
+  assert.match(slugId(''), /^amigo-oculto-[a-z0-9]{6}$/);
+  assert.match(slugId('🎄🎅'), /^amigo-oculto-[a-z0-9]{6}$/);
+  assert.notEqual(slugId('Natal'), slugId('Natal'));
+});
+
 test('fluxo: criar, escolher nome, sortear, admin sem ver resultado', async () => {
   await new Promise(r => server.listen(0, r));
   const base = `http://localhost:${server.address().port}/api/draws`;
@@ -31,6 +38,7 @@ test('fluxo: criar, escolher nome, sortear, admin sem ver resultado', async () =
       { name: 'Tio' }, { name: 'Tia' }, { name: 'Avó' },
     ];
     const { id, admin } = await call('', { body: { title: 'Natal', min: 50, max: 100, date: '2026-12-24', people } });
+    assert.match(id, /^natal-[a-z0-9]{6}$/);
 
     const race = await Promise.all([1, 1, 1].map(person => call(`/${id}/claim`, { body: { person } })));
     assert.deepEqual(race.map(r => r.status).sort(), [200, 409, 409], 'mesmo nome ao mesmo tempo: só um ganha');
