@@ -3,48 +3,43 @@ import { randomBytes, randomInt, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createClient } from '@libsql/client';
 
 const DIR = fileURLToPath(new URL('.', import.meta.url));
 const rid = n => randomBytes(n).toString('base64url');
 const hash = s => createHash('sha256').update(String(s)).digest('hex');
 const fail = (status, error) => { throw { status, error }; };
 
-// Redis via REST (Upstash, criado pelo Marketplace da Vercel). Aceita os nomes de variável das duas integrações.
-const R_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const R_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-const mem = new Map();
-// ponytail: sem Redis configurado usa memória (dev local e testes), que some ao reiniciar.
-async function redis(...cmd) {
-  if (R_URL) {
-    const r = await fetch(R_URL, { method: 'POST', headers: { authorization: `Bearer ${R_TOKEN}` }, body: JSON.stringify(cmd) });
-    const j = await r.json();
-    if (j.error) throw new Error('Redis: ' + j.error);
-    return j.result;
-  }
-  const [op, k, f, v] = cmd, h = mem.get(k) ?? new Map();
-  if (op === 'GET') return mem.get(k) ?? null;
-  if (op === 'SET') return mem.set(k, f), 'OK';
-  if (op === 'HGETALL') return [...h].flat();
-  if (op === 'HDEL') return +h.delete(f);
-  if (op === 'HSETNX' && h.has(f)) return 0;
-  mem.set(k, h.set(f, v)); // HSET / HSETNX
-  return 1;
-}
+// Turso (libSQL). Sem TURSO_DATABASE_URL usa um arquivo SQLite local, para rodar no PC.
+const db = createClient({
+  url: process.env.TURSO_DATABASE_URL || 'file:amigo.db',
+  authToken: process.env.TURSO_AUTH_TOKEN,
+});
+// O sorteio (nomes, famílias, quem tirou quem) é gravado uma vez em draws e nunca muda.
+// O que muda fica em state, uma linha por pessoa, alterada com UPDATE condicional:
+// assim dois celulares ao mesmo tempo não se atropelam.
+let ready;
+const init = () => ready ??= db.batch([
+    'CREATE TABLE IF NOT EXISTS draws (id TEXT PRIMARY KEY, doc TEXT NOT NULL, created_at INTEGER NOT NULL)',
+    `CREATE TABLE IF NOT EXISTS state (
+      draw TEXT NOT NULL REFERENCES draws(id), person INTEGER NOT NULL,
+      token TEXT, drawn_at INTEGER, delegate INTEGER,
+      PRIMARY KEY (draw, person))`,
+  ], 'write').catch(e => { ready = null; throw e; });
+const sql = async (sql, ...args) => { await init(); return db.execute({ sql, args }); };
+// Atualiza a linha da pessoa; devolve false se a condição extra (ex.: "ainda livre") não bateu.
+const update = async (id, person, set, args, cond = '') =>
+  (await sql(`UPDATE state SET ${set} WHERE draw = ? AND person = ? ${cond}`, ...args, id, person)).rowsAffected > 0;
 
-// O sorteio (nomes, famílias, quem tirou quem) é gravado uma vez em d:<id> e nunca muda.
-// O que muda fica num hash s:<id>, um campo por pessoa, para dois celulares ao mesmo tempo não se atropelarem:
-// c<i> = hash do token do aparelho, d<i> = quando sorteou, g<i> = quem o admin liberou para sortear por i.
 async function load(id) {
   if (!/^[\w-]{12}$/.test(id ?? '')) return null;
-  const [doc, flat] = await Promise.all([redis('GET', 'd:' + id), redis('HGETALL', 's:' + id)]);
-  if (!doc) return null;
-  const d = JSON.parse(doc), st = {};
-  for (let k = 0; k < flat.length; k += 2) st[flat[k]] = flat[k + 1];
-  d.people.forEach((p, i) => {
-    p.token = st['c' + i] ?? null;
-    p.drawnAt = st['d' + i] ?? null;
-    p.delegate = st['g' + i] != null ? +st['g' + i] : null;
-  });
+  const [doc, st] = await Promise.all([
+    sql('SELECT doc FROM draws WHERE id = ?', id),
+    sql('SELECT person, token, drawn_at, delegate FROM state WHERE draw = ?', id),
+  ]);
+  if (!doc.rows.length) return null;
+  const d = JSON.parse(doc.rows[0].doc);
+  for (const r of st.rows) Object.assign(d.people[r.person], { token: r.token, drawnAt: r.drawn_at, delegate: r.delegate });
   return d;
 }
 
@@ -100,7 +95,11 @@ async function create(b) {
     id: rid(9), admin: hash(admin), title: text(b.title, 80), min, max,
     date: /^\d{4}-\d\d-\d\d$/.test(b.date) ? b.date : null, createdAt: Date.now(), people,
   };
-  await redis('SET', 'd:' + d.id, JSON.stringify(d));
+  await init();
+  await db.batch([
+    { sql: 'INSERT INTO draws (id, doc, created_at) VALUES (?, ?, ?)', args: [d.id, JSON.stringify(d), d.createdAt] },
+    ...people.map((_, i) => ({ sql: 'INSERT INTO state (draw, person) VALUES (?, ?)', args: [d.id, i] })),
+  ], 'write');
   return { id: d.id, admin };
 }
 
@@ -140,26 +139,25 @@ async function api(req, url) {
   if (req.method === 'GET' && !action) return view(d, me, admin);
   if (req.method !== 'POST') fail(405, 'Método não permitido.');
 
-  const b = await body(req), i = b.person, key = 's:' + id;
+  const b = await body(req), i = b.person;
   if (!Number.isInteger(i) || !d.people[i]) fail(400, 'Participante inválido.');
 
   if (action === 'claim') {
     if (me >= 0) fail(409, 'Este aparelho já escolheu um nome.');
     const token = rid(16);
-    if (!await redis('HSETNX', key, 'c' + i, hash(token))) fail(409, 'Esse nome já foi escolhido. Fale com o organizador.');
+    if (!await update(id, i, 'token = ?', [hash(token)], 'AND token IS NULL')) fail(409, 'Esse nome já foi escolhido. Fale com o organizador.');
     return { token };
   }
   if (action === 'reveal') {
     if (!can(d, me, i)) fail(403, 'Você não pode sortear por essa pessoa.');
-    await redis('HSETNX', key, 'd' + i, String(Date.now()));
+    await update(id, i, 'drawn_at = ?', [Date.now()], 'AND drawn_at IS NULL');
     return { to: d.people[i].to };
   }
   if (!admin) fail(403, 'Só o organizador pode fazer isso.');
-  if (action === 'unlink') await redis('HDEL', key, 'c' + i); // quem já sorteou continua sorteado: o alvo nunca muda
+  if (action === 'unlink') await update(id, i, 'token = NULL', []); // quem já sorteou continua sorteado: o alvo nunca muda
   else if (action === 'delegate') {
-    if (b.to === null) await redis('HDEL', key, 'g' + i);
-    else if (Number.isInteger(b.to) && d.people[b.to] && b.to !== i) await redis('HSET', key, 'g' + i, String(b.to));
-    else fail(400, 'Participante inválido.');
+    if (b.to !== null && !(Number.isInteger(b.to) && d.people[b.to] && b.to !== i)) fail(400, 'Participante inválido.');
+    await update(id, i, 'delegate = ?', [b.to]);
   } else fail(404, 'Ação desconhecida.');
   return view(await load(id), me, admin);
 }
@@ -194,6 +192,5 @@ export const server = createServer(handler);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = process.env.PORT || 3000;
-  if (!R_URL) console.warn('⚠️  Sem KV_REST_API_URL: sorteios ficam só na memória e somem ao reiniciar.');
   server.listen(port, () => console.log(`🎅 Amigo Oculto em http://localhost:${port}`));
 }

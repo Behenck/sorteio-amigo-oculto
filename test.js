@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-for (const k of ['KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL']) delete process.env[k]; // testes usam a memória
+process.env.TURSO_DATABASE_URL = ':memory:'; // testes usam um SQLite em memória
 const { sortear, server } = await import('./server.js');
 
 test('sortear: ninguém tira a si mesmo nem a própria família', () => {
