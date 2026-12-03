@@ -71,14 +71,33 @@ input:not([type=checkbox]), select {
   width: 100%; min-width: 0; padding: 11px 14px; border-radius: 14px; border: 2px solid var(--line); background: #fff; color: var(--ink); font-weight: 500; font-size: 1rem;
 }
 input:focus, select:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 4px #ffc93c55; }
-/* iOS: campo de data ignora width e encolhe/estica sem appearance:none */
-input[type=date] { -webkit-appearance: none; appearance: none; display: block; min-height: calc(1.45em + 26px); text-align: left; }
-input[type=date]::-webkit-date-and-time-value { text-align: left; }
-.date span { position: relative; display: block; }
-.date i { position: absolute; left: 16px; top: 50%; translate: 0 -50%; font: 500 1rem 'Fredoka', sans-serif; color: #a89f8c; pointer-events: none; }
-.date .empty::-webkit-datetime-edit { color: transparent; }
-.date .empty:focus::-webkit-datetime-edit { color: inherit; }
-.date input:not(.empty) + i, .date .empty:focus + i { display: none; }
+/* calendário */
+.date { position: relative; display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
+.date-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 11px 14px; border-radius: 14px;
+  border: 2px solid var(--line); background: #fff; color: #a89f8c; font-size: 1rem; font-weight: 500; cursor: pointer; text-align: left;
+}
+.date-btn.filled { color: var(--ink); }
+.date-btn[aria-expanded=true] { border-color: var(--gold); box-shadow: 0 0 0 4px #ffc93c55; }
+.date-btn b { font-weight: 400; }
+.cal {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 10; width: 296px; max-width: calc(100vw - 40px); padding: 14px;
+  background: #fff; border-radius: 22px; box-shadow: 0 18px 44px #0005, 0 0 0 2px var(--line); animation: pop .22s cubic-bezier(.2, 1.4, .4, 1); transform-origin: top right;
+}
+.cal header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal header b { text-transform: capitalize; font-size: 1.05rem; }
+.cal header button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f6ecd2; font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.cal header button:hover { background: var(--gold); }
+.wk, .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.wk span { font-size: .78rem; color: #a89f8c; padding: 4px 0; }
+.wk span:first-child, .days button:nth-child(7n + 1) { color: var(--red2); }
+.days button { aspect-ratio: 1; border: 0; border-radius: 50%; background: none; font-weight: 500; cursor: pointer; transition: background .12s; }
+.days button:hover { background: #fdf1cf; }
+.days .today { box-shadow: inset 0 0 0 2px var(--gold); }
+.days .sel, .days .sel:hover { background: var(--red); color: #fff !important; font-weight: 700; }
+.cal footer { display: flex; justify-content: space-between; margin-top: 8px; }
+.cal footer button { border: 0; background: none; padding: 6px 10px; border-radius: 10px; font-weight: 600; color: var(--red2); cursor: pointer; }
+.cal footer button:hover { background: #fde3e3; }
 input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--red); }
 
 /* início */
@@ -87,7 +106,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--red); }
 .hero p { margin-top: 12px; font-size: 1.05rem; opacity: .9; max-width: 34ch; }
 .col { display: grid; gap: 22px; }
 .grid3 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.grid3 :last-child { grid-column: 1 / -1; }
+.grid3 > :last-child { grid-column: 1 / -1; }
 #people { display: grid; gap: 10px; }
 .person {
   display: grid; grid-template: 'av name rm' 'av fam fam' 'child child child' / 52px 1fr 36px; gap: 8px 10px; align-items: center;
@@ -218,7 +237,7 @@ dialog menu { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-t
 
 @media (min-width: 560px) {
   .grid3 { grid-template-columns: 1fr 1fr 1.3fr; }
-  .grid3 :last-child { grid-column: auto; }
+  .grid3 > :last-child { grid-column: auto; }
   .person { grid-template: 'av name fam rm' 'child child child child' / 52px 1fr 150px 36px; }
   .share { grid-template-columns: 1fr auto auto auto; }
   .share input { grid-column: auto; }

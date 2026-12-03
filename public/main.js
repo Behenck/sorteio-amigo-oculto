@@ -145,7 +145,9 @@ function pageHome() {
     <div class="grid3">
       <label>Valor de <input name="min" type="number" min="0" step="any" inputmode="decimal" placeholder="R$ 50"></label>
       <label>até <input name="max" type="number" min="0" step="any" inputmode="decimal" placeholder="R$ 100"></label>
-      <label class="date">Data <span><input name="date" type="date" class="empty"><i>dd/mm/aaaa</i></span></label>
+      <div class="date"><label for="date-btn">Data</label>
+        <button type="button" id="date-btn" class="date-btn" aria-haspopup="dialog" aria-expanded="false"><span>dd/mm/aaaa</span><b aria-hidden="true">📅</b></button>
+        <input type="hidden" name="date"><div class="cal" role="dialog" aria-label="Escolher data" hidden></div></div>
     </div>
     <h2>Participantes</h2>
     <p class="hint">Toque no rosto para trocar o avatar. Quem é da mesma família não tira um ao outro.</p>
@@ -197,9 +199,7 @@ ${r.family == null ? '' : `<label class="child"><input type="checkbox" ${r.child
   draw();
   $('#add').onclick = add;
 
-  // Safari não mostra placeholder em campo de data: o texto "dd/mm/aaaa" fica por cima enquanto estiver vazio.
-  const date = $('[name=date]');
-  date.oninput = date.onchange = () => date.classList.toggle('empty', !date.value);
+  datePicker($('.date'));
 
   $('#f').onsubmit = async e => {
     e.preventDefault();
@@ -215,6 +215,57 @@ ${r.family == null ? '' : `<label class="child"><input type="checkbox" ${r.child
       btn.disabled = false;
     }
   };
+}
+
+/* Calendário próprio: o nativo segue a língua do navegador (12/25/2026, "December"). Guarda AAAA-MM-DD no input escondido. */
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const pad = n => String(n).padStart(2, '0');
+const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function datePicker(root) {
+  const btn = $('.date-btn', root), text = $('span', btn), input = $('input', root), cal = $('.cal', root);
+  let view;
+  const set = v => {
+    input.value = v;
+    text.textContent = v ? v.split('-').reverse().join('/') : 'dd/mm/aaaa';
+    btn.classList.toggle('filled', !!v);
+  };
+  const toggle = open => {
+    cal.hidden = !open;
+    btn.setAttribute('aria-expanded', open);
+    if (!open) return;
+    const v = input.value;
+    view = v ? new Date(v + 'T12:00') : new Date();
+    view.setDate(1);
+    draw();
+    $('.sel, .today', cal)?.focus();
+  };
+  const draw = () => {
+    const y = view.getFullYear(), m = view.getMonth(), today = isoDate(new Date());
+    const days = Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => {
+      const v = isoDate(new Date(y, m, i + 1));
+      return `<button type="button" data-day="${v}" class="${v === input.value ? 'sel' : ''} ${v === today ? 'today' : ''}" aria-label="${i + 1} de ${MESES[m]} de ${y}">${i + 1}</button>`;
+    });
+    cal.innerHTML = `<header><button type="button" data-nav="-1" aria-label="Mês anterior">‹</button><b>${MESES[m]} ${y}</b><button type="button" data-nav="1" aria-label="Próximo mês">›</button></header>
+<div class="wk" aria-hidden="true">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(c => `<span>${c}</span>`).join('')}</div>
+<div class="days">${'<span></span>'.repeat(new Date(y, m, 1).getDay())}${days.join('')}</div>
+<footer><button type="button" data-clear>Limpar</button><button type="button" data-today>Hoje</button></footer>`;
+  };
+  btn.onclick = () => toggle(cal.hidden);
+  cal.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.nav) { view.setMonth(view.getMonth() + +b.dataset.nav); return draw(); }
+    set(b.dataset.day ?? (b.hasAttribute('data-today') ? isoDate(new Date()) : ''));
+    toggle(false);
+    btn.focus();
+  };
+  // fecha ao tocar fora ou com Esc; o listener some junto com a página (o elemento sai do DOM)
+  const outside = e => {
+    if (!root.isConnected) return document.removeEventListener('pointerdown', outside);
+    if (!root.contains(e.target)) toggle(false);
+  };
+  document.addEventListener('pointerdown', outside);
+  root.onkeydown = e => { if (e.key === 'Escape' && !cal.hidden) { toggle(false); btn.focus(); } };
 }
 
 async function pageAdmin(id, key) {
@@ -283,7 +334,10 @@ async function pagePlay(id, notice) {
     app.innerHTML = `<section class="page pick">
   ${eventHeader(d)}
   <div class="hello">${SANTA}<p class="bubble">${notice ? esc(notice) + ' ' : 'Ho ho ho! '}<b>Quem é você?</b><small>Escolha com atenção: depois não dá para trocar.</small></p></div>
-  <ul class="names">${d.people.map((p, i) => `<li style="--i:${i}"><button data-i="${i}" ${p.claimed ? 'disabled' : ''}>${avatar(p.avatar)}<b>${esc(p.name)}</b><span>${p.claimed ? 'já escolhido' : 'sou eu ›'}</span></button></li>`).join('')}</ul>
+  <ul class="names">${d.people.map((p, i) => ({ p, i }))
+    // quem ainda não escolheu o nome vem primeiro, cada grupo em ordem alfabética
+    .sort((a, b) => a.p.claimed - b.p.claimed || a.p.name.localeCompare(b.p.name, 'pt-BR', { sensitivity: 'base' }))
+    .map(({ p, i }, k) => `<li style="--i:${k}"><button data-i="${i}" ${p.claimed ? 'disabled' : ''}>${avatar(p.avatar)}<b>${esc(p.name)}</b><span>${p.claimed ? 'já escolhido' : 'sou eu ›'}</span></button></li>`).join('')}</ul>
   <p class="hint">Alguém escolheu seu nome por engano? Peça ao organizador para desvincular.</p>
 </section>`;
     $('.names').onclick = async e => {
