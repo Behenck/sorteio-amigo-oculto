@@ -37,7 +37,8 @@ const init = () => ready ??= client().then(db => db.batch([
       draw TEXT NOT NULL REFERENCES draws(id), person INTEGER NOT NULL,
       token TEXT, drawn_at INTEGER, delegate INTEGER,
       PRIMARY KEY (draw, person))`,
-  ], 'write')).catch(e => { ready = null; throw e; });
+  ], 'write').then(() => db.execute('ALTER TABLE state ADD COLUMN drawn_by INTEGER').catch(() => {}))) // bancos antigos; erro = coluna já existe
+  .catch(e => { ready = null; throw e; });
 const sql = async (sql, ...args) => { await init(); return (await client()).execute({ sql, args }); };
 // Atualiza a linha da pessoa; devolve false se a condição extra (ex.: "ainda livre") não bateu.
 const update = async (id, person, set, args, cond = '') =>
@@ -47,11 +48,11 @@ async function load(id) {
   if (!/^[\w-]{1,60}$/.test(id ?? '')) return null; // aceita também os ids antigos (12 caracteres aleatórios)
   const [doc, st] = await Promise.all([
     sql('SELECT doc FROM draws WHERE id = ?', id),
-    sql('SELECT person, token, drawn_at, delegate FROM state WHERE draw = ?', id),
+    sql('SELECT person, token, drawn_at, drawn_by, delegate FROM state WHERE draw = ?', id),
   ]);
   if (!doc.rows.length) return null;
   const d = JSON.parse(doc.rows[0].doc);
-  for (const r of st.rows) Object.assign(d.people[r.person], { token: r.token, drawnAt: r.drawn_at, delegate: r.delegate });
+  for (const r of st.rows) Object.assign(d.people[r.person], { token: r.token, drawnAt: r.drawn_at, drawnBy: r.drawn_by, delegate: r.delegate });
   return d;
 }
 
@@ -126,9 +127,9 @@ const can = (d, me, i) => {
 const view = (d, me, admin) => ({
   title: d.title, min: d.min, max: d.max, date: d.date, admin,
   me: me < 0 ? null : me,
-  people: d.people.map(p => ({
+  people: d.people.map((p, i) => ({
     name: p.name, avatar: p.avatar, family: p.family, child: p.child,
-    claimed: !!p.token, drawn: !!p.drawnAt, ...(admin && { delegate: p.delegate }),
+    claimed: !!p.token, drawn: !!p.drawnAt, byOther: !!p.drawnAt && p.drawnBy != null && p.drawnBy !== i, ...(admin && { delegate: p.delegate }),
   })),
   mine: d.people.flatMap((p, i) => can(d, me, i) ? [{ person: i, to: p.drawnAt ? p.to : null }] : []),
 });
@@ -158,12 +159,13 @@ async function api(req, url) {
   if (action === 'claim') {
     if (me >= 0) fail(409, 'Este aparelho já escolheu um nome.');
     const token = rid(16);
-    if (!await update(id, i, 'token = ?', [hash(token)], 'AND token IS NULL')) fail(409, 'Esse nome já foi escolhido. Fale com o organizador.');
+    // quem já teve o sorteio feito por outra pessoa (ex.: a mãe pelo filho) não entra mais
+    if (!await update(id, i, 'token = ?', [hash(token)], 'AND token IS NULL AND (drawn_by IS NULL OR drawn_by = person)')) fail(409, 'Esse nome já foi escolhido. Fale com o organizador.');
     return { token };
   }
   if (action === 'reveal') {
     if (!can(d, me, i)) fail(403, 'Você não pode sortear por essa pessoa.');
-    await update(id, i, 'drawn_at = ?', [Date.now()], 'AND drawn_at IS NULL');
+    await update(id, i, 'drawn_at = ?, drawn_by = ?', [Date.now(), me], 'AND drawn_at IS NULL');
     return { to: d.people[i].to };
   }
   if (!admin) fail(403, 'Só o organizador pode fazer isso.');

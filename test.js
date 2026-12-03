@@ -54,6 +54,8 @@ test('fluxo: criar, escolher nome, sortear, admin sem ver resultado', async () =
     assert.ok([3, 4, 5].includes(first.to), 'pai tira alguém de fora da família');
     assert.equal((await call(`/${id}/reveal`, { body: { person: 0 }, 'x-token': pai })).to, first.to, 'sortear de novo não muda');
     assert.equal((await call(`/${id}/reveal`, { body: { person: 2 }, 'x-token': pai })).status, 200);
+    assert.equal((await call(`/${id}`)).people[2].byOther, true, 'filho sorteado pelo pai');
+    assert.equal((await call(`/${id}/claim`, { body: { person: 2 } })).status, 409, 'e não pode mais ser escolhido');
     assert.equal((await call(`/${id}/reveal`, { body: { person: 2 }, 'x-token': tio })).status, 403);
     assert.equal((await call(`/${id}/reveal`, { body: { person: 4 }, 'x-token': tio })).status, 403);
     assert.equal((await call(`/${id}/reveal`, { body: { person: 4 } })).status, 403, 'sem token');
