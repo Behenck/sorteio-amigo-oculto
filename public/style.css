@@ -109,9 +109,16 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--red); }
 .grid3 > :last-child { grid-column: 1 / -1; }
 #people { display: grid; gap: 10px; }
 .person {
-  display: grid; grid-template: 'av name rm' 'av fam fam' 'child child child' / 52px 1fr 36px; gap: 8px 10px; align-items: center;
+  position: relative; display: grid; grid-template: 'av name rm' 'av fam fam' 'child child child' / 52px 1fr 36px; gap: 8px 10px; align-items: center;
   padding: 10px; border-radius: 18px; background: #fff; border: 2px solid var(--line); border-left: 8px solid var(--fam, var(--line));
 }
+.num {
+  position: absolute; left: 2px; top: 2px; z-index: 1; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; pointer-events: none;
+  display: grid; place-items: center; background: var(--ink); color: #fff; font-size: .75rem; font-weight: 700; box-shadow: 0 0 0 2px #fff;
+}
+.ph { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.qty { display: flex; align-items: center; gap: 8px; font-size: .85rem; }
+.qty input { width: 76px; padding: 7px 10px; text-align: center; font-weight: 700; }
 .person.new { animation: rise .35s both; }
 .av-btn { grid-area: av; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; transition: transform .15s; }
 .av-btn:hover { transform: scale(1.08) rotate(-4deg); }

@@ -149,7 +149,7 @@ function pageHome() {
         <button type="button" id="date-btn" class="date-btn" aria-haspopup="dialog" aria-expanded="false"><span>dd/mm/aaaa</span><b aria-hidden="true">📅</b></button>
         <input type="hidden" name="date"><div class="cal" role="dialog" aria-label="Escolher data" hidden></div></div>
     </div>
-    <h2>Participantes</h2>
+    <div class="ph"><h2>Participantes</h2><label class="qty">Quantidade <input id="qty" type="number" min="3" max="100" inputmode="numeric" value="3"></label></div>
     <p class="hint">Toque no rosto para trocar o avatar. Quem é da mesma família não tira um ao outro.</p>
     <ol id="people"></ol>
     <button type="button" class="btn ghost" id="add">+ adicionar pessoa</button>
@@ -171,7 +171,7 @@ function pageHome() {
     li.className = 'person';
     if (r.family != null) li.style.setProperty('--fam', famColor(r.family));
     const fams = Math.max(-1, ...rows.map(x => x.family ?? -1)) + 2; // as já usadas + uma nova
-    li.innerHTML = `<button type="button" class="av-btn" title="Trocar avatar" aria-label="Trocar avatar">${avatar(r.avatar)}</button>
+    li.innerHTML = `<span class="num" aria-hidden="true">${i + 1}</span><button type="button" class="av-btn" title="Trocar avatar" aria-label="Trocar avatar">${avatar(r.avatar)}</button>
 <input class="name" placeholder="Nome" maxlength="40" value="${esc(r.name)}" aria-label="Nome do participante ${i + 1}" enterkeyhint="next" autocomplete="off">
 <button type="button" class="rm" aria-label="Remover participante">×</button>
 <div class="fam"></div>
@@ -185,6 +185,11 @@ ${r.family == null ? '' : `<label class="child"><input type="checkbox" ${r.child
       if (!r.touched && r.avatar % 2 !== fem) { r.avatar = (r.avatar & 6) | fem; av.innerHTML = avatar(r.avatar); }
     };
     name.onkeydown = e => {
+      if (e.key === 'Tab') { // Tab pula direto para o nome de baixo (Shift+Tab, o de cima)
+        const sib = e.shiftKey ? li.previousElementSibling : li.nextElementSibling;
+        if (sib) { e.preventDefault(); $('.name', sib).focus(); }
+        return;
+      }
       if (e.key !== 'Enter') return;
       e.preventDefault();
       const next = li.nextElementSibling;
@@ -201,7 +206,20 @@ ${r.family == null ? '' : `<label class="child"><input type="checkbox" ${r.child
     if (r.family != null) $('.child input', li).onchange = e => { r.child = e.target.checked; };
     return li;
   };
-  const draw = () => list.replaceChildren(...rows.map(rowEl));
+  const qty = $('#qty');
+  const draw = () => {
+    list.replaceChildren(...rows.map(rowEl));
+    if (document.activeElement !== qty) qty.value = rows.length; // não briga com quem está digitando
+  };
+  // Quantidade: cria as linhas de uma vez; ao diminuir, só remove linhas vazias do fim (nome digitado nunca some).
+  qty.oninput = () => {
+    const n = Math.min(100, Math.max(1, +qty.value || 0));
+    if (!qty.value) return;
+    while (rows.length < n) rows.push(newRow(rows.length));
+    while (rows.length > n && !rows.at(-1).name.trim()) rows.pop();
+    draw();
+  };
+  qty.onblur = () => { qty.value = rows.length; };
   draw();
   $('#add').onclick = add;
 
