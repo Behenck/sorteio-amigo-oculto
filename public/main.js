@@ -145,7 +145,7 @@ function pageHome() {
     <div class="grid3">
       <label>Valor de <input name="min" type="number" min="0" step="any" inputmode="decimal" placeholder="R$ 50"></label>
       <label>até <input name="max" type="number" min="0" step="any" inputmode="decimal" placeholder="R$ 100"></label>
-      <label>Data <input name="date" type="date"></label>
+      <label class="date">Data <span><input name="date" type="date" class="empty"><i>dd/mm/aaaa</i></span></label>
     </div>
     <h2>Participantes</h2>
     <p class="hint">Toque no rosto para trocar o avatar. Quem é da mesma família não tira um ao outro.</p>
@@ -197,6 +197,10 @@ ${r.family == null ? '' : `<label class="child"><input type="checkbox" ${r.child
   draw();
   $('#add').onclick = add;
 
+  // Safari não mostra placeholder em campo de data: o texto "dd/mm/aaaa" fica por cima enquanto estiver vazio.
+  const date = $('[name=date]');
+  date.oninput = date.onchange = () => date.classList.toggle('empty', !date.value);
+
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const f = new FormData(e.target), btn = $('#create');
@@ -227,8 +231,8 @@ async function pageAdmin(id, key) {
   ${eventHeader(d, '<p class="sub">Painel do organizador</p>')}
   <div class="card">
     <h2>Link dos participantes</h2>
-    <div class="share"><input readonly value="${esc(link)}" aria-label="Link do sorteio"><button class="btn" id="copy">Copiar</button><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">WhatsApp</a></div>
-    <p class="hint">Mande no grupo: cada um escolhe o próprio nome e sorteia no seu aparelho. Salve <b>esta página</b> nos favoritos, ela é o seu painel. <a href="#/s/${id}">Fazer o meu sorteio ›</a></p>
+    <div class="share"><input readonly value="${esc(link)}" aria-label="Link do sorteio"><button class="btn" id="copy">Copiar</button><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">WhatsApp</a><a class="btn ghost" target="_blank" rel="noopener" href="${esc(link)}">Abrir</a></div>
+    <p class="hint">Mande no grupo: cada um escolhe o próprio nome e sorteia no seu aparelho. Salve <b>esta página</b> nos favoritos, ela é o seu painel.</p>
   </div>
   <div class="card" id="status"></div>
 </section>`;

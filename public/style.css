@@ -71,6 +71,14 @@ input:not([type=checkbox]), select {
   width: 100%; min-width: 0; padding: 11px 14px; border-radius: 14px; border: 2px solid var(--line); background: #fff; color: var(--ink); font-weight: 500; font-size: 1rem;
 }
 input:focus, select:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 4px #ffc93c55; }
+/* iOS: campo de data ignora width e encolhe/estica sem appearance:none */
+input[type=date] { -webkit-appearance: none; appearance: none; display: block; min-height: calc(1.45em + 26px); text-align: left; }
+input[type=date]::-webkit-date-and-time-value { text-align: left; }
+.date span { position: relative; display: block; }
+.date i { position: absolute; left: 16px; top: 50%; translate: 0 -50%; font: 500 1rem 'Fredoka', sans-serif; color: #a89f8c; pointer-events: none; }
+.date .empty::-webkit-datetime-edit { color: transparent; }
+.date .empty:focus::-webkit-datetime-edit { color: inherit; }
+.date input:not(.empty) + i, .date .empty:focus + i { display: none; }
 input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--red); }
 
 /* início */
@@ -107,7 +115,8 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--red); }
 
 /* painel do organizador */
 .admin, .pick, .oops { max-width: 640px; margin: 0 auto; width: 100%; }
-.share { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.share { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.share .btn { padding-inline: 12px; }
 .share input { grid-column: 1 / -1; font-size: .9rem; }
 .bar { height: 12px; border-radius: 99px; background: #eadfbf; overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--ribbon), #7ddc9c); transition: width .6s; }
@@ -211,7 +220,7 @@ dialog menu { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-t
   .grid3 { grid-template-columns: 1fr 1fr 1.3fr; }
   .grid3 :last-child { grid-column: auto; }
   .person { grid-template: 'av name fam rm' 'child child child child' / 52px 1fr 150px 36px; }
-  .share { grid-template-columns: 1fr auto auto; }
+  .share { grid-template-columns: 1fr auto auto auto; }
   .share input { grid-column: auto; }
   .status li { grid-template: 'av who badges' 'av deleg unlink' / 52px 1fr auto; }
   .badges { display: flex; }
