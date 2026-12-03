@@ -174,7 +174,7 @@ function pageHome() {
     li.innerHTML = `<button type="button" class="av-btn" title="Trocar avatar" aria-label="Trocar avatar">${avatar(r.avatar)}</button>
 <input class="name" placeholder="Nome" maxlength="40" value="${esc(r.name)}" aria-label="Nome do participante ${i + 1}" enterkeyhint="next" autocomplete="off">
 <button type="button" class="rm" aria-label="Remover participante">×</button>
-<select class="fam" aria-label="Família"><option value="">Sem família</option>${Array.from({ length: fams }, (_, k) => `<option value="${k}" ${r.family === k ? 'selected' : ''}>Família ${famName(k)}</option>`).join('')}</select>
+<div class="fam"></div>
 ${r.family == null ? '' : `<label class="child"><input type="checkbox" ${r.child ? 'checked' : ''}> alguém da família sorteia por ele(a)</label>`}`;
     const av = $('.av-btn', li), name = $('.name', li);
     av.onclick = () => { r.avatar = (r.avatar + 1) % 8; r.touched = true; av.innerHTML = avatar(r.avatar); };
@@ -191,7 +191,13 @@ ${r.family == null ? '' : `<label class="child"><input type="checkbox" ${r.child
       next ? $('.name', next).focus() : add();
     };
     $('.rm', li).onclick = () => { rows.splice(rows.indexOf(r), 1); draw(); };
-    $('.fam', li).onchange = e => { r.family = e.target.value === '' ? null : +e.target.value; if (r.family == null) r.child = false; draw(); };
+    $('.fam', li).replaceWith(dropdown({
+      label: 'Família', value: r.family, className: 'fam',
+      options: [{ value: null, text: 'Sem família' }, ...Array.from({ length: fams }, (_, k) => ({
+        value: k, text: `Família ${famName(k)}`, color: famColor(k), tag: k === fams - 1 ? 'nova' : '',
+      }))],
+      onChange: v => { r.family = v; if (v == null) r.child = false; draw(); },
+    }));
     if (r.family != null) $('.child input', li).onchange = e => { r.child = e.target.checked; };
     return li;
   };
@@ -205,9 +211,6 @@ ${r.family == null ? '' : `<label class="child"><input type="checkbox" ${r.child
     e.preventDefault();
     const f = new FormData(e.target), btn = $('#create');
     const people = rows.filter(r => r.name.trim()).map(({ name, avatar, family, child }) => ({ name, avatar, family, child }));
-    // quem é marcado só pode ser sorteado por alguém não marcado da mesma família
-    const orphan = people.find(p => p.child && !people.some(q => q.family === p.family && !q.child));
-    if (orphan) return toast(`Família ${famName(orphan.family)}: deixe ao menos uma pessoa sem marcar para sortear pelos outros.`);
     btn.disabled = true;
     try {
       const { id, admin } = await api('', { body: { title: f.get('title'), min: f.get('min'), max: f.get('max'), date: f.get('date'), people } });
@@ -262,13 +265,50 @@ function datePicker(root) {
     toggle(false);
     btn.focus();
   };
-  // fecha ao tocar fora ou com Esc; o listener some junto com a página (o elemento sai do DOM)
+  dismiss(root, () => !cal.hidden && toggle(false), btn);
+}
+
+// Fecha um popover ao tocar fora ou com Esc. O listener se remove sozinho quando o elemento sai da página.
+function dismiss(root, close, btn) {
   const outside = e => {
     if (!root.isConnected) return document.removeEventListener('pointerdown', outside);
-    if (!root.contains(e.target)) toggle(false);
+    if (!root.contains(e.target)) close();
   };
   document.addEventListener('pointerdown', outside);
-  root.onkeydown = e => { if (e.key === 'Escape' && !cal.hidden) { toggle(false); btn.focus(); } };
+  root.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); btn.focus(); } });
+}
+
+// Lista suspensa no visual do app (o <select> nativo muda de cara em cada celular).
+function dropdown({ label, value, options, onChange, className = '' }) {
+  const root = document.createElement('div');
+  root.className = 'dd ' + className;
+  const cur = options.find(o => o.value === value) ?? options[0];
+  const dot = o => `<i style="--c:${o.color || 'var(--line)'}"></i>`;
+  root.innerHTML = `<button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}: ${esc(cur.text)}">${dot(cur)}<span>${esc(cur.text)}</span><b aria-hidden="true">▾</b></button>
+<div class="dd-list" role="listbox" aria-label="${label}" hidden>${options.map((o, k) => `<button type="button" role="option" data-k="${k}" aria-selected="${o === cur}">${dot(o)}<span>${esc(o.text)}</span>${o.tag ? `<small>${o.tag}</small>` : ''}</button>`).join('')}</div>`;
+  const btn = $('.dd-btn', root), list = $('.dd-list', root);
+  const toggle = open => {
+    list.hidden = !open;
+    btn.setAttribute('aria-expanded', open);
+    if (open) $('[aria-selected=true]', list).focus();
+  };
+  btn.onclick = () => toggle(list.hidden);
+  list.onclick = e => {
+    const b = e.target.closest('[data-k]');
+    if (!b) return;
+    toggle(false);
+    const o = options[b.dataset.k];
+    if (o !== cur) onChange(o.value); else btn.focus();
+  };
+  list.onkeydown = e => { // setas navegam entre as opções
+    const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const all = [...list.children], k = all.indexOf(document.activeElement);
+    all[(k + d + all.length) % all.length].focus();
+  };
+  dismiss(root, () => !list.hidden && toggle(false), btn);
+  return root;
 }
 
 async function pageAdmin(id, key) {

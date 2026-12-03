@@ -117,7 +117,27 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--red); }
 .av-btn:hover { transform: scale(1.08) rotate(-4deg); }
 .av-btn:active { transform: scale(.92); }
 .person .name { grid-area: name; }
-.person .fam { grid-area: fam; padding-block: 7px; font-size: .9rem; }
+.person .fam { grid-area: fam; }
+.person:has([aria-expanded=true]) { position: relative; z-index: 5; } /* lista aberta por cima das linhas de baixo */
+
+/* lista suspensa */
+.dd { position: relative; min-width: 0; }
+.dd-btn, .dd-list button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; cursor: pointer; text-align: left; font-size: .92rem; font-weight: 600; }
+.dd-btn { padding: 8px 12px; border-radius: 14px; border: 2px solid var(--line); background: #fff; }
+.dd-btn[aria-expanded=true] { border-color: var(--gold); box-shadow: 0 0 0 4px #ffc93c55; }
+.dd-btn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-btn b { font-size: .8rem; color: #a89f8c; transition: rotate .2s; }
+.dd-btn[aria-expanded=true] b { rotate: 180deg; }
+.dd i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1.5px #0001; }
+.dd-list {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; min-width: 100%; width: max-content; max-height: 260px; overflow-y: auto; padding: 6px;
+  background: #fff; border-radius: 16px; box-shadow: 0 14px 36px #0004, 0 0 0 2px var(--line); animation: pop .2s cubic-bezier(.2, 1.4, .4, 1); transform-origin: top right;
+}
+.dd-list button { padding: 10px 12px; border-radius: 10px; }
+.dd-list button:hover, .dd-list button:focus-visible { background: #fdf1cf; outline: none; }
+.dd-list [aria-selected=true] { background: #fff3cc; }
+.dd-list [aria-selected=true]::after { content: '✓'; margin-left: auto; color: var(--red2); }
+.dd-list small { font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: #d5f2df; color: #0b6b34; }
 .rm { grid-area: rm; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f6ecd2; font-size: 1.3rem; line-height: 1; cursor: pointer; }
 .rm:hover { background: #fde3e3; color: var(--red2); }
 .child { grid-area: child; display: flex; align-items: center; gap: 8px; font-weight: 500; }
