@@ -130,11 +130,11 @@ const money = v => 'R$ ' + v.toLocaleString('pt-BR');
 
 function eventHeader(d, sub = '') {
   const c = [];
-  if (d.min != null && d.max != null) c.push(`🎁 ${money(d.min)} a ${money(d.max)}`);
-  else if (d.max != null) c.push(`🎁 até ${money(d.max)}`);
-  else if (d.min != null) c.push(`🎁 a partir de ${money(d.min)}`);
-  if (d.date) c.push('📅 ' + d.date.split('-').reverse().join('/'));
-  c.push(`👥 ${d.people.length} participantes`);
+  if (d.min != null && d.max != null) c.push(`${money(d.min)} a ${money(d.max)}`);
+  else if (d.max != null) c.push(`até ${money(d.max)}`);
+  else if (d.min != null) c.push(`a partir de ${money(d.min)}`);
+  if (d.date) c.push(d.date.split('-').reverse().join('/'));
+  c.push(`${d.people.length} participantes`);
   return `<header class="event"><h1>${esc(d.title || 'Amigo Oculto')}</h1><div class="chips">${c.map(x => `<span>${x}</span>`).join('')}</div>${sub}</header>`;
 }
 
@@ -153,7 +153,7 @@ function pageHome() {
   app.innerHTML = `<section class="page home">
   <header class="hero">${SANTA}
     <div><h1>Amigo <span>Oculto</span></h1>
-    <p>Crie o sorteio, mande o link no grupo e deixe a magia acontecer. Nem você fica sabendo quem tirou quem! 🤫</p></div>
+    <p>Crie o sorteio, mande o link no grupo e deixe a magia acontecer. Nem você fica sabendo quem tirou quem.</p></div>
   </header>
   <div class="col">
   <form class="card" id="f">
@@ -162,16 +162,16 @@ function pageHome() {
       <label>Valor de <input name="min" type="number" min="0" step="any" inputmode="decimal" placeholder="R$ 50"></label>
       <label>até <input name="max" type="number" min="0" step="any" inputmode="decimal" placeholder="R$ 100"></label>
       <div class="date"><label for="date-btn">Data</label>
-        <button type="button" id="date-btn" class="date-btn" aria-haspopup="dialog" aria-expanded="false"><span>dd/mm/aaaa</span><b aria-hidden="true">📅</b></button>
+        <button type="button" id="date-btn" class="date-btn" aria-haspopup="dialog" aria-expanded="false"><span>dd/mm/aaaa</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
         <input type="hidden" name="date"><div class="cal" role="dialog" aria-label="Escolher data" hidden></div></div>
     </div>
     <div class="ph"><h2>Participantes</h2><label class="qty">Quantidade <input id="qty" type="number" min="3" max="100" inputmode="numeric" value="3"></label></div>
     <p class="hint">Toque no rosto para escolher o personagem. Quem é da mesma família não tira um ao outro.</p>
     <ol id="people"></ol>
     <button type="button" class="btn ghost" id="add">+ adicionar pessoa</button>
-    <button class="btn big" id="create">Criar sorteio 🎁</button>
+    <button class="btn big" id="create">Criar sorteio</button>
   </form>
-  ${mine.length ? `<section class="card mine"><h2>Seus sorteios</h2>${mine.map(m => `<a href="#/a/${esc(m.id)}/${esc(m.admin)}">🎁 ${esc(m.title)} <span>abrir painel ›</span></a>`).join('')}</section>` : ''}
+  ${mine.length ? `<section class="card mine"><h2>Seus sorteios</h2>${mine.map(m => `<a href="#/a/${esc(m.id)}/${esc(m.admin)}">${esc(m.title)} <span>abrir painel ›</span></a>`).join('')}</section>` : ''}
   </div>
 </section>`;
 
@@ -376,7 +376,7 @@ async function pageAdmin(id, key) {
     const json = JSON.stringify(d);
     if (json === last) return;
     if (!last) {
-      const msg = `🎅 Amigo Oculto${d.title ? ' — ' + d.title : ''}! Entre, escolha seu nome e faça seu sorteio: ${link}`;
+      const msg = `Amigo Oculto${d.title ? ' — ' + d.title : ''}! Entre, escolha seu nome e faça seu sorteio: ${link}`;
       app.innerHTML = `<section class="page admin">
   ${eventHeader(d, '<p class="sub">Painel do organizador</p>')}
   <div class="card">
@@ -388,7 +388,7 @@ async function pageAdmin(id, key) {
 </section>`;
       $('#copy').onclick = async () => {
         try { await navigator.clipboard.writeText(link); } catch { $('.share input').select(); document.execCommand('copy'); }
-        toast('Link copiado! 🎄');
+        toast('Link copiado!');
       };
       $('#status').onchange = e => {
         const i = e.target.dataset.deleg;
@@ -413,7 +413,7 @@ async function pageAdmin(id, key) {
     <select data-deleg="${i}"><option value="">ninguém</option>${d.people.map((q, j) => j === i ? '' : `<option value="${j}" ${p.delegate === j ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select></label>
   <button class="btn sm danger" data-unlink="${i}" ${p.claimed ? '' : 'disabled'}>Desvincular</button>
 </li>`).join('')}</ul>
-<p class="hint">🤫 Você vê quem já entrou e quem já sorteou, mas nunca quem tirou quem.</p>`;
+<p class="hint">Você vê quem já entrou e quem já sorteou, mas nunca quem tirou quem.</p>`;
   };
   const act = (action, body) => api(`/${id}/${action}`, { body, admin: key }).then(render, e => toast(e.message));
   try { render(await api('/' + id, { admin: key })); } catch (e) { return pageError(e.message); }
@@ -483,7 +483,7 @@ async function pagePlay(id, notice) {
       b.style.setProperty('--fit', Math.min(1, 7 / name.length));
       cards.forEach((c, k) => c.classList.toggle('chosen', k === to));
       el.classList.add('open');
-      cta.innerHTML = `<p class="done">${subject} tirou <b>${esc(name)}</b>! Guarde segredo 🤫</p>`;
+      cta.innerHTML = `<p class="done">${subject} tirou <b>${esc(name)}</b>! Guarde segredo.</p>`;
     };
     const spin = to => new Promise(done => {
       const others = cards.map((_, k) => k).filter(k => k !== who), m = others.length;
@@ -508,14 +508,14 @@ async function pagePlay(id, notice) {
     if (tabs) tabs.onclick = e => { const w = e.target.dataset.who; if (w != null) stage(+w); };
 
     if (mine.to != null) return open(mine.to);
-    cta.innerHTML = `<button class="btn big" id="go">Sortear 🎲</button><p class="hint">Só dá para sortear uma vez!</p>`;
+    cta.innerHTML = `<button class="btn big" id="go">Sortear</button><p class="hint">Só dá para sortear uma vez!</p>`;
     $('#go').onclick = async e => {
       const go = e.target;
       go.disabled = true;
-      go.textContent = 'Sorteando… 🎲';
+      go.textContent = 'Sorteando…';
       let to;
       try { ({ to } = await api(`/${id}/reveal`, { body: { person: who }, token })); }
-      catch (err) { toast(err.message); go.disabled = false; go.textContent = 'Sortear 🎲'; return; }
+      catch (err) { toast(err.message); go.disabled = false; go.textContent = 'Sortear'; return; }
       mine.to = to;
       if (tabs) tabs.inert = true;
       await spin(to);

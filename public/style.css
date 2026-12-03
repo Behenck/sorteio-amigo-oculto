@@ -79,7 +79,7 @@ input:focus, select:focus { border-color: var(--gold); outline: none; box-shadow
 }
 .date-btn.filled { color: var(--ink); }
 .date-btn[aria-expanded=true] { border-color: var(--gold); box-shadow: 0 0 0 4px #ffc93c55; }
-.date-btn b { font-weight: 400; }
+.date-btn .ico { flex: none; width: 20px; height: 20px; fill: none; stroke: #a89f8c; stroke-width: 1.8; stroke-linecap: round; }
 .cal {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 10; width: 296px; max-width: calc(100vw - 40px); padding: 14px;
   background: #fff; border-radius: 22px; box-shadow: 0 18px 44px #0005, 0 0 0 2px var(--line); animation: pop .22s cubic-bezier(.2, 1.4, .4, 1); transform-origin: top right;

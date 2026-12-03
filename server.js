@@ -206,5 +206,5 @@ export const server = createServer(handler);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = process.env.PORT || 3000;
-  server.listen(port, () => console.log(`🎅 Amigo Oculto em http://localhost:${port}`));
+  server.listen(port, () => console.log(`Amigo Oculto em http://localhost:${port}`));
 }
