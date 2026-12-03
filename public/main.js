@@ -433,10 +433,10 @@ async function pagePlay(id, notice) {
     app.innerHTML = `<section class="page pick">
   ${eventHeader(d)}
   <div class="hello">${SANTA}<p class="bubble">${notice ? esc(notice) + ' ' : 'Ho ho ho! '}<b>Quem é você?</b><small>Escolha com atenção: depois não dá para trocar.</small></p></div>
-  <ul class="names">${d.people.map((p, i) => ({ p, i })).filter(({ p }) => !p.byOther || p.claimed) // sorteado por outro da família: some da lista
+  <ul class="names">${d.people.map((p, i) => ({ p, i, taken: p.claimed || p.byOther })) // sorteado por outro conta como já escolhido
     // quem ainda não escolheu o nome vem primeiro, cada grupo em ordem alfabética
-    .sort((a, b) => a.p.claimed - b.p.claimed || a.p.name.localeCompare(b.p.name, 'pt-BR', { sensitivity: 'base' }))
-    .map(({ p, i }, k) => `<li style="--i:${k}"><button data-i="${i}" ${p.claimed ? 'disabled' : ''}>${avatar(p.avatar)}<b>${esc(p.name)}</b><span>${p.claimed ? 'já escolhido' : 'sou eu ›'}</span></button></li>`).join('')}</ul>
+    .sort((a, b) => a.taken - b.taken || a.p.name.localeCompare(b.p.name, 'pt-BR', { sensitivity: 'base' }))
+    .map(({ p, i, taken }, k) => `<li style="--i:${k}"><button data-i="${i}" ${taken ? 'disabled' : ''}>${avatar(p.avatar)}<b>${esc(p.name)}</b><span>${taken ? 'já escolhido' : 'sou eu ›'}</span></button></li>`).join('')}</ul>
   <p class="hint">Alguém escolheu seu nome por engano? Peça ao organizador para desvincular.</p>
 </section>`;
     $('.names').onclick = async e => {
