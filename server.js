@@ -3,30 +3,35 @@ import { randomBytes, randomInt, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createClient } from '@libsql/client';
 
 const DIR = fileURLToPath(new URL('.', import.meta.url));
 const rid = n => randomBytes(n).toString('base64url');
 const hash = s => createHash('sha256').update(String(s)).digest('hex');
 const fail = (status, error) => { throw { status, error }; };
 
-// Turso (libSQL). Sem TURSO_DATABASE_URL usa um arquivo SQLite local, para rodar no PC.
-const db = createClient({
-  url: process.env.TURSO_DATABASE_URL || 'file:amigo.db',
-  authToken: process.env.TURSO_AUTH_TOKEN,
-});
+// Turso (libSQL). Sem TURSO_DATABASE_URL usa um arquivo SQLite local, para rodar no PC (na Vercel o disco é só leitura).
+const DB_URL = process.env.TURSO_DATABASE_URL || (process.env.VERCEL ? null : 'file:amigo.db');
+let db;
+// O cliente completo traz o SQLite nativo, que só serve para arquivo local e quebra nas funções da Vercel;
+// para o Turso basta o cliente HTTP. Carregado só na primeira consulta, para um erro virar resposta e não derrubar a função.
+const client = () => db ??= (async () => {
+  if (!DB_URL) fail(500, 'Banco não configurado: defina TURSO_DATABASE_URL e TURSO_AUTH_TOKEN na Vercel.');
+  const local = /^(file:|:memory:)/.test(DB_URL);
+  const { createClient } = await (local ? import('@libsql/client') : import('@libsql/client/web'));
+  return createClient({ url: DB_URL, authToken: process.env.TURSO_AUTH_TOKEN });
+})().catch(e => { db = null; throw e; });
 // O sorteio (nomes, famílias, quem tirou quem) é gravado uma vez em draws e nunca muda.
 // O que muda fica em state, uma linha por pessoa, alterada com UPDATE condicional:
 // assim dois celulares ao mesmo tempo não se atropelam.
 let ready;
-const init = () => ready ??= db.batch([
+const init = () => ready ??= client().then(db => db.batch([
     'CREATE TABLE IF NOT EXISTS draws (id TEXT PRIMARY KEY, doc TEXT NOT NULL, created_at INTEGER NOT NULL)',
     `CREATE TABLE IF NOT EXISTS state (
       draw TEXT NOT NULL REFERENCES draws(id), person INTEGER NOT NULL,
       token TEXT, drawn_at INTEGER, delegate INTEGER,
       PRIMARY KEY (draw, person))`,
-  ], 'write').catch(e => { ready = null; throw e; });
-const sql = async (sql, ...args) => { await init(); return db.execute({ sql, args }); };
+  ], 'write')).catch(e => { ready = null; throw e; });
+const sql = async (sql, ...args) => { await init(); return (await client()).execute({ sql, args }); };
 // Atualiza a linha da pessoa; devolve false se a condição extra (ex.: "ainda livre") não bateu.
 const update = async (id, person, set, args, cond = '') =>
   (await sql(`UPDATE state SET ${set} WHERE draw = ? AND person = ? ${cond}`, ...args, id, person)).rowsAffected > 0;
@@ -96,7 +101,7 @@ async function create(b) {
     date: /^\d{4}-\d\d-\d\d$/.test(b.date) ? b.date : null, createdAt: Date.now(), people,
   };
   await init();
-  await db.batch([
+  await (await client()).batch([
     { sql: 'INSERT INTO draws (id, doc, created_at) VALUES (?, ?, ?)', args: [d.id, JSON.stringify(d), d.createdAt] },
     ...people.map((_, i) => ({ sql: 'INSERT INTO state (draw, person) VALUES (?, ?)', args: [d.id, i] })),
   ], 'write');
@@ -164,7 +169,7 @@ async function api(req, url) {
 
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
-  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/main.js': ['main.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
 };
 
@@ -188,6 +193,7 @@ export async function handler(req, res) {
   send(200, f[1], readFileSync(join(DIR, 'public', f[0])));
 }
 
+export default handler; // caso a Vercel use este arquivo como ponto de entrada
 export const server = createServer(handler);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
