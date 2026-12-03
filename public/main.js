@@ -175,7 +175,7 @@ function pageHome() {
 <input class="name" placeholder="Nome" maxlength="40" value="${esc(r.name)}" aria-label="Nome do participante ${i + 1}" enterkeyhint="next" autocomplete="off">
 <button type="button" class="rm" aria-label="Remover participante">×</button>
 <select class="fam" aria-label="Família"><option value="">Sem família</option>${Array.from({ length: fams }, (_, k) => `<option value="${k}" ${r.family === k ? 'selected' : ''}>Família ${famName(k)}</option>`).join('')}</select>
-${r.family == null ? '' : `<label class="child"><input type="checkbox" ${r.child ? 'checked' : ''}> é filho(a): os pais também sorteiam por ele(a)</label>`}`;
+${r.family == null ? '' : `<label class="child"><input type="checkbox" ${r.child ? 'checked' : ''}> alguém da família sorteia por ele(a)</label>`}`;
     const av = $('.av-btn', li), name = $('.name', li);
     av.onclick = () => { r.avatar = (r.avatar + 1) % 8; r.touched = true; av.innerHTML = avatar(r.avatar); };
     name.oninput = () => {
@@ -205,6 +205,9 @@ ${r.family == null ? '' : `<label class="child"><input type="checkbox" ${r.child
     e.preventDefault();
     const f = new FormData(e.target), btn = $('#create');
     const people = rows.filter(r => r.name.trim()).map(({ name, avatar, family, child }) => ({ name, avatar, family, child }));
+    // quem é marcado só pode ser sorteado por alguém não marcado da mesma família
+    const orphan = people.find(p => p.child && !people.some(q => q.family === p.family && !q.child));
+    if (orphan) return toast(`Família ${famName(orphan.family)}: deixe ao menos uma pessoa sem marcar para sortear pelos outros.`);
     btn.disabled = true;
     try {
       const { id, admin } = await api('', { body: { title: f.get('title'), min: f.get('min'), max: f.get('max'), date: f.get('date'), people } });
@@ -308,7 +311,7 @@ async function pageAdmin(id, key) {
 <div class="bar"><i style="width:${done / n * 100}%"></i></div>
 <ul class="status">${d.people.map((p, i) => `<li>
   ${avatar(p.avatar)}
-  <div class="who"><b>${esc(p.name)}</b>${p.family != null ? `<i style="--fam:${famColor(p.family)}">Família ${famName(p.family)}${p.child ? ' · filho(a)' : ''}</i>` : ''}</div>
+  <div class="who"><b>${esc(p.name)}</b>${p.family != null ? `<i style="--fam:${famColor(p.family)}">Família ${famName(p.family)}${p.child ? ' · família sorteia' : ''}</i>` : ''}</div>
   <div class="badges"><span class="${p.claimed ? 'ok' : ''}">${p.claimed ? '✓ entrou' : 'não entrou'}</span><span class="${p.drawn ? 'ok' : ''}">${p.drawn ? '✓ sorteou' : 'não sorteou'}</span></div>
   <label class="deleg">Liberar para sortear por ${esc(p.name)}
     <select data-deleg="${i}"><option value="">ninguém</option>${d.people.map((q, j) => j === i ? '' : `<option value="${j}" ${p.delegate === j ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select></label>
@@ -351,7 +354,7 @@ async function pagePlay(id, notice) {
     return;
   }
 
-  // sorteador: who = por quem estou sorteando (eu, um filho ou alguém que o admin liberou)
+  // sorteador: who = por quem estou sorteando (eu, alguém marcado na minha família ou alguém que o admin liberou)
   const stage = who => {
     off();
     const mine = d.mine.find(m => m.person === who), you = who === d.me, p = d.people[who];
